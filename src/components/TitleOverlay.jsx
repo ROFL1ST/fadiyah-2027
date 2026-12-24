@@ -152,6 +152,9 @@ export default function TitleOverlay({
               <strong className="text-gold">E / Klik Bangunan</strong> untuk membuka foto, film,
               Polaroid, dan surat. Di HP, pakai D-Pad, tombol <strong className="text-gold">B</strong> (Lompat), dan <strong className="text-gold">A</strong> (Buka).
             </p>
+            <p>
+              Bertarung vs Mini Bos &amp; Big Bos: <strong className="text-gold">F / A</strong> Serang, <strong className="text-gold">Shift / L</strong> Tangkis (pantul tepat waktu), <strong className="text-gold">C / R</strong> Hindar.
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-4 pt-1">

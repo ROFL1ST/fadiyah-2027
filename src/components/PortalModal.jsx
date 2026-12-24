@@ -39,6 +39,7 @@ export default function PortalModal({
   motionEnabled,
   timeState,
   wishes,
+  videoSrc,
   onClose,
   onMarkVisited,
   onOpenArchive,
@@ -46,6 +47,7 @@ export default function PortalModal({
   onRemoveWish,
 }) {
   const closeBtnRef = useRef(null);
+  const activeVideoSrc = videoSrc || POTTERY_VIDEO.src;
 
   // Level 1: Lens focus state
   const [focusLevel, setFocusLevel] = useState(35);
@@ -72,6 +74,15 @@ export default function PortalModal({
   const [wishText, setWishText] = useState('');
   const [wishError, setWishError] = useState('');
   const [wishNotice, setWishNotice] = useState('');
+  const [liveTime, setLiveTime] = useState(() => timeState || getTimeBreakdown());
+
+  // Tick the 1s New Year countdown ONLY while Level 5 Finale modal is open!
+  useEffect(() => {
+    if (zoneId !== 'des-2026') return undefined;
+    setLiveTime(getTimeBreakdown());
+    const id = window.setInterval(() => setLiveTime(getTimeBreakdown()), 1000);
+    return () => window.clearInterval(id);
+  }, [zoneId]);
 
   useEffect(() => {
     if (!zoneId) return undefined;
@@ -121,7 +132,7 @@ export default function PortalModal({
   if (!zoneId) return null;
 
   const { elapsedSinceAnniversary, isNewYear, untilNewYear2027 } =
-    timeState || getTimeBreakdown();
+    zoneId === 'des-2026' ? liveTime : timeState || getTimeBreakdown();
 
   const burstCenter = () => {
     if (!motionEnabled) return;
@@ -461,6 +472,7 @@ export default function PortalModal({
                   ) : (
                     <div className="rounded-sm border border-gold/45 bg-midnight p-2">
                       <video
+                        key={activeVideoSrc}
                         controls
                         preload="metadata"
                         poster={POTTERY_VIDEO.poster}
@@ -468,7 +480,7 @@ export default function PortalModal({
                         className="block w-full aspect-video bg-midnight object-contain rounded-[2px]"
                         aria-label="Rekaman hari pottery dan keliling Jakarta"
                       >
-                        <source src={POTTERY_VIDEO.src} type="video/mp4" />
+                        <source src={activeVideoSrc} type="video/mp4" />
                       </video>
                       <p className="mt-2 px-1 text-xs text-mist flex justify-between">
                         <span>{POTTERY_VIDEO.title}</span>

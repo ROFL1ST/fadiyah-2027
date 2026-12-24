@@ -4,8 +4,10 @@ import path from 'node:path';
 import { getTimeBreakdown, padTwo } from '../src/utils/countdown.js';
 import { validateWishText } from '../src/utils/storyState.js';
 import {
+  BOSSES,
   COLLECTIBLES,
   MORPH_PATHS,
+  OBSTACLES,
   PLATFORMS,
   WORLD_PROPS,
   WORLD_WIDTH,
@@ -14,6 +16,17 @@ import {
   findNearestZone,
   getActiveZoneIndex,
 } from '../src/utils/worldData.js';
+import {
+  MAX_HEARTS,
+  checkBossHit,
+  checkObstacleHit,
+  evaluateGuardResult,
+  findActiveBoss,
+  getNextComboStep,
+  reflectProjectile,
+  stepPatrol,
+  stepProjectiles,
+} from '../src/utils/combatPhysics.js';
 import {
   JUMP_VELOCITY,
   PLAYER_MAX_X,
@@ -24,6 +37,11 @@ import {
   progressToPlayerX,
   stepVerticalPhysics,
 } from '../src/utils/worldPhysics.js';
+import {
+  collectMediaManifest,
+  computePreloadProgress,
+  formatBytes,
+} from '../src/utils/mediaPreloader.js';
 
 // 1. Countdown edge cases
 {
@@ -144,4 +162,90 @@ for (const [filename, size] of entries) {
 }
 assert.ok(existsSync(path.resolve('public/media/pottery-20260315.mp4')));
 
-console.log(`Self-check passed: physics OK, 5 levels, 8 platforms, 15 stars, 10 props (2027), 0 em dashes across ${filesToScan.length} files, ${entries.length} images + video verified.`);
+// 6. Media preloader helpers
+{
+  assert.equal(formatBytes(0), '0 B');
+  assert.equal(formatBytes(-50), '0 B');
+  assert.equal(formatBytes(512), '512 B');
+  assert.equal(formatBytes(2048), '2 KB');
+  assert.equal(formatBytes(22489427), '21,4 MB');
+
+  assert.equal(computePreloadProgress({ completedImages: 0, totalImages: 19, videoLoadedBytes: 0, videoTotalBytes: 100, videoDone: false }), 0);
+  assert.equal(computePreloadProgress({ completedImages: 19, totalImages: 19, videoLoadedBytes: 0, videoTotalBytes: 100, videoDone: false }), 45);
+  assert.equal(computePreloadProgress({ completedImages: 19, totalImages: 19, videoLoadedBytes: 50, videoTotalBytes: 100, videoDone: false }), 73);
+  assert.equal(computePreloadProgress({ completedImages: 19, totalImages: 19, videoLoadedBytes: 100, videoTotalBytes: 100, videoDone: true }), 100);
+
+  const sampleHero = { src: '/media/IMG-20251010-WA0022.jpg' };
+  const sampleGallery = entries.map(([name]) => ({ src: `/media/${name}` }));
+  const manifest = collectMediaManifest(sampleHero, sampleGallery, { src: '/media/pottery-20260315.mp4' });
+  assert.equal(manifest.imageUrls.length, 19);
+  assert.equal(manifest.imageUrls[0], '/media/IMG-20251010-WA0022.jpg');
+  assert.equal(manifest.videoUrl, '/media/pottery-20260315.mp4');
+}
+
+// 7. Obstacles, Mini-Boss, Big Boss & combat physics
+{
+  assert.equal(OBSTACLES.length, 6, 'Must define 6 road obstacles');
+  assert.equal(BOSSES.length, 2, 'Must define Mini-Boss and Big Boss');
+  assert.equal(BOSSES[0].id, 'mini-boss');
+  assert.equal(BOSSES[0].maxHp, 4);
+  assert.equal(BOSSES[1].id, 'big-boss');
+  assert.equal(BOSSES[1].maxHp, 6);
+  assert.equal(MAX_HEARTS, 3);
+
+  assert.equal(evaluateGuardResult(false, 0.1), 'none');
+  assert.equal(evaluateGuardResult(true, 0.15), 'parry');
+  assert.equal(evaluateGuardResult(true, 0.45), 'block');
+
+  const reflected = reflectProjectile(
+    { id: 'r1', owner: 'mini-boss', kind: 'question-orb', x: 2200, y: 28, vx: -250, vy: 0, age: 1, maxAge: 2.8 },
+    2370
+  );
+  assert.equal(reflected.owner, 'player');
+  assert.equal(reflected.damage, 2);
+  assert.ok(reflected.vx > 0, 'Reflected orb must travel back toward boss');
+
+  assert.equal(getNextComboStep(1, 0.3), 2);
+  assert.equal(getNextComboStep(2, 0.3), 3);
+  assert.equal(getNextComboStep(3, 0.3), 1);
+  assert.equal(getNextComboStep(2, 1.5), 1);
+
+  for (const boss of BOSSES) {
+    for (const zone of ZONES) {
+      assert.ok(
+        Math.abs(boss.x - zone.x) > 240,
+        `Boss ${boss.id} (${boss.x}) must not overlap zone ${zone.id} (${zone.x})`
+      );
+    }
+  }
+
+  const bounced = stepPatrol(1368, 1, 1210, 1370, 100, 0.05);
+  assert.equal(bounced.x, 1370);
+  assert.equal(bounced.dir, -1);
+
+  const stompObs = OBSTACLES.find((o) => o.id === 'obs-clock-1');
+  assert.equal(checkObstacleHit(1290, 34, -180, stompObs, 1290), 'stomp');
+  assert.equal(checkObstacleHit(1290, 0, 0, stompObs, 1290), 'hurt');
+  assert.equal(checkObstacleHit(1500, 0, 0, stompObs, 1290), 'none');
+
+  const mini = BOSSES[0];
+  assert.equal(checkBossHit(mini.x, 65, -200, mini, mini.x), 'stomp');
+  assert.equal(checkBossHit(mini.x, 0, 0, mini, mini.x), 'hurt');
+  assert.equal(checkBossHit(mini.x + 200, 0, 0, mini, mini.x), 'none');
+  assert.equal(findActiveBoss(mini.x, BOSSES, [])?.id, 'mini-boss');
+  assert.equal(findActiveBoss(mini.x, BOSSES, ['mini-boss']), null);
+
+  const movedProj = stepProjectiles(
+    [{ id: 'p1', owner: 'player', kind: 'star-bolt', x: 500, y: 40, vx: 600, vy: 0, age: 0, maxAge: 2 }],
+    0.05
+  );
+  assert.equal(movedProj.length, 1);
+  assert.equal(movedProj[0].x, 530);
+  const expiredProj = stepProjectiles(
+    [{ id: 'p2', owner: 'player', kind: 'star-bolt', x: 500, y: 40, vx: 600, vy: 0, age: 1.98, maxAge: 2 }],
+    0.05
+  );
+  assert.equal(expiredProj.length, 0);
+}
+
+console.log(`Self-check passed: physics OK, combat OK, preloader OK, 5 levels, 8 platforms, 6 obstacles, 2 bosses, 15 stars, 10 props (2027), 0 em dashes across ${filesToScan.length} files, ${entries.length} images + video verified.`);

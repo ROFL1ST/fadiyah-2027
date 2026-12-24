@@ -59,8 +59,14 @@ export function spawnPhysicsBurst(
 ) {
   if (!containerEl || typeof document === 'undefined') return;
 
+  // Keep mobile GPUs locked at 60fps during boss bursts without losing visual punch
+  const actualCount =
+    typeof window !== 'undefined' && window.innerWidth < 768
+      ? Math.min(count, 10)
+      : count;
+
   const nodes = [];
-  for (let i = 0; i < count; i += 1) {
+  for (let i = 0; i < actualCount; i += 1) {
     const el = document.createElement('span');
     const sparkSize = Math.max(3, Math.round(size * (0.65 + Math.random() * 0.7)));
     el.className = 'physics-spark';

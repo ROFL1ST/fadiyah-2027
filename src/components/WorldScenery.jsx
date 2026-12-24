@@ -1,10 +1,11 @@
+import { memo } from 'react';
 import { MILEPOSTS, PLATFORMS, SKY_BANNERS, WORLD_WIDTH } from '../utils/worldData.js';
 
 function HotAirBalloon({ x, y, scale = 1, stripe = '#F0C26B', body = '#1A4684' }) {
   return (
     <svg
       viewBox="0 0 80 120"
-      className="absolute drop-shadow-lg"
+      className="absolute"
       style={{ left: `${x}px`, top: `${y}%`, width: `${72 * scale}px` }}
       aria-hidden="true"
     >
@@ -17,7 +18,7 @@ function HotAirBalloon({ x, y, scale = 1, stripe = '#F0C26B', body = '#1A4684' }
   );
 }
 
-export function FarSkyScenery({ layerRef }) {
+export const FarSkyScenery = memo(function FarSkyScenery({ layerRef }) {
   return (
     <div
       ref={layerRef}
@@ -127,26 +128,30 @@ export function FarSkyScenery({ layerRef }) {
         ))}
       </svg>
 
-      {/* Extra twinkling starfield */}
-      {Array.from({ length: 56 }, (_, i) => (
-        <span
-          key={i}
-          className="absolute rounded-full"
-          style={{
-            left: `${1040 + ((i * 67) % 1750)}px`,
-            top: `${6 + ((i * 43) % 58)}%`,
-            width: `${i % 3 === 0 ? 3 : 2}px`,
-            height: `${i % 3 === 0 ? 3 : 2}px`,
-            backgroundColor: i % 4 === 0 ? '#F0C26B' : '#F5F2EB',
-            opacity: 0.35 + ((i * 19) % 55) / 100,
-          }}
-        />
-      ))}
+      {/* Twinkling starfield rendered in one single GPU-friendly SVG (56 spans -> 1 node) */}
+      <svg
+        viewBox="0 0 1800 320"
+        className="absolute"
+        style={{ left: '1040px', top: '6%', width: '1800px', height: '58%' }}
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        {Array.from({ length: 56 }, (_, i) => (
+          <circle
+            key={i}
+            cx={(i * 67) % 1760}
+            cy={12 + ((i * 43) % 292)}
+            r={i % 3 === 0 ? 2.4 : 1.5}
+            fill={i % 4 === 0 ? '#F0C26B' : '#F5F2EB'}
+            fillOpacity={0.35 + ((i * 19) % 55) / 100}
+          />
+        ))}
+      </svg>
     </div>
   );
-}
+});
 
-export function MidHillsScenery({ layerRef }) {
+export const MidHillsScenery = memo(function MidHillsScenery({ layerRef }) {
   return (
     <div
       ref={layerRef}
@@ -206,9 +211,9 @@ export function MidHillsScenery({ layerRef }) {
       </svg>
     </div>
   );
-}
+});
 
-export function WorldBuildings() {
+export const WorldBuildings = memo(function WorldBuildings() {
   return (
     <div className="pointer-events-none absolute inset-0" aria-hidden="true">
       {/* Bold Illustrated Sky Chapter Banners anchored cleanly in upper sky above each Level */}
@@ -344,9 +349,9 @@ export function WorldBuildings() {
       </div>
     </div>
   );
-}
+});
 
-export function WorldPlatforms() {
+export const WorldPlatforms = memo(function WorldPlatforms() {
   return (
     <>
       {PLATFORMS.map((plat) => {
@@ -382,9 +387,9 @@ export function WorldPlatforms() {
       })}
     </>
   );
-}
+});
 
-export function WorldGround({ groundPathRef }) {
+export const WorldGround = memo(function WorldGround({ groundPathRef }) {
   return (
     <div
       className="pointer-events-none absolute inset-x-0 bottom-0 h-[52px] md:h-[112px] border-t-4 border-gold/85"
@@ -424,9 +429,9 @@ export function WorldGround({ groundPathRef }) {
       ))}
     </div>
   );
-}
+});
 
-export function WorldPropVisual({ prop }) {
+export const WorldPropVisual = memo(function WorldPropVisual({ prop }) {
   if (prop.kind === 'block') {
     return (
       <div className="flex h-16 w-14 items-center justify-center rounded-sm border-2 border-midnight bg-gold text-midnight font-display text-4xl font-bold shadow-[0_8px_18px_-8px_rgba(3,9,22,0.8)]">
@@ -445,7 +450,7 @@ export function WorldPropVisual({ prop }) {
   }
   if (prop.kind === 'popcorn') {
     return (
-      <svg viewBox="0 0 42 52" className="h-13 w-10 drop-shadow-md" aria-hidden="true">
+      <svg viewBox="0 0 42 52" className="h-13 w-10" aria-hidden="true">
         <circle cx="13" cy="12" r="7" fill="#F5F2EB" />
         <circle cx="22" cy="9" r="8" fill="#F0C26B" />
         <circle cx="30" cy="13" r="6.5" fill="#F5F2EB" />
@@ -456,17 +461,17 @@ export function WorldPropVisual({ prop }) {
   }
   if (prop.kind === 'vase') {
     return (
-      <svg viewBox="0 0 42 52" className="h-13 w-10 drop-shadow-md" aria-hidden="true">
+      <svg viewBox="0 0 42 52" className="h-13 w-10" aria-hidden="true">
         <path d="M14 8h14l-2 10c8 6 10 18 4 30H12C6 36 8 24 16 18Z" fill="#3D70B2" stroke="#0B1A33" strokeWidth="2" />
         <path d="M12 31h18" stroke="#F5F2EB" strokeWidth="3" />
       </svg>
     );
   }
   return (
-    <svg viewBox="0 0 40 44" className="h-11 w-10 drop-shadow-md" aria-hidden="true">
+    <svg viewBox="0 0 40 44" className="h-11 w-10" aria-hidden="true">
       <rect x="8" y="10" width="24" height="30" rx="3" fill="#F5F2EB" stroke="#0B1A33" strokeWidth="2" />
       <rect x="6" y="6" width="28" height="6" rx="2" fill="#1A4684" stroke="#0B1A33" strokeWidth="1.5" />
       <rect x="8" y="20" width="24" height="9" fill="#F0C26B" />
     </svg>
   );
-}
+});

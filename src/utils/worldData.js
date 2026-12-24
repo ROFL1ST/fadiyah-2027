@@ -128,6 +128,54 @@ export const MILEPOSTS = [
   { x: 5420, label: '2027' },
 ];
 
+export const OBSTACLES = [
+  { id: 'obs-puddle-1', x: 980, kind: 'puddle', label: 'Genangan Hujan', width: 64, height: 26 },
+  { id: 'obs-clock-1', x: 1290, minX: 1210, maxX: 1370, speed: 68, kind: 'clock', label: 'Jam Penantian', width: 46, height: 48, stompable: true },
+  { id: 'obs-paper-1', x: 2070, kind: 'papers', label: 'Tumpukan Ragu', width: 52, height: 46 },
+  { id: 'obs-barrier-1', x: 3210, kind: 'barrier', label: 'Palang Macet', width: 66, height: 42 },
+  { id: 'obs-cloud-1', x: 3510, minX: 3440, maxX: 3580, speed: 74, kind: 'cloud', label: 'Awan Gengsi', width: 52, height: 46, stompable: true },
+  { id: 'obs-puddle-2', x: 4320, kind: 'puddle', label: 'Hujan Malam', width: 64, height: 26 },
+];
+
+export const BOSSES = [
+  {
+    id: 'mini-boss',
+    tier: 'mini',
+    name: 'Tuan Ragu',
+    subtitle: 'Mini Bos · Penjaga Gerbang Bioskop',
+    x: 2370,
+    minX: 2290,
+    maxX: 2440,
+    arenaMinX: 2140,
+    arenaMaxX: 2540,
+    maxHp: 4,
+    speed: 78,
+    fireInterval: 2.25,
+    telegraphDuration: 0.52,
+    width: 84,
+    height: 92,
+    victoryText: 'Tuan Ragu kalah! Jalan ke Bioskop Malam terbuka.',
+  },
+  {
+    id: 'big-boss',
+    tier: 'big',
+    name: 'Raja Waktu 1,5 Tahun',
+    subtitle: 'Big Bos · Penjaga 21 Desember 2026',
+    x: 4670,
+    minX: 4570,
+    maxX: 4760,
+    arenaMinX: 4440,
+    arenaMaxX: 4840,
+    maxHp: 6,
+    speed: 92,
+    fireInterval: 1.85,
+    telegraphDuration: 0.48,
+    width: 108,
+    height: 122,
+    victoryText: 'Raja Waktu 1,5 Tahun takluk! Fadiyah menunggumu di 21.12!',
+  },
+];
+
 export const MORPH_PATHS = {
   lens: 'M12,4 C16.4,4 20,7.6 20,12 C20,16.4 16.4,20 12,20 C7.6,20 4,16.4 4,12 C4,7.6 7.6,4 12,4 Z',
   book: 'M3,6 C6,4.5 9,4.5 12,6.5 C15,4.5 18,4.5 21,6 L21,18.5 C18,17 15,17 12,19 C9,17 6,17 3,18.5 Z',

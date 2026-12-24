@@ -145,3 +145,19 @@ export function RefreshIcon({ className = 'h-4 w-4' }) {
     </svg>
   );
 }
+
+export function HeartIcon({ filled = true, className = 'h-4 w-4' }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill={filled ? 'currentColor' : 'none'}
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 20.5s-7.5-4.8-9.2-9.1C1.6 8.3 3.7 5 7 5c1.9 0 3.7 1.1 5 2.8C13.3 6.1 15.1 5 17 5c3.3 0 5.4 3.3 4.2 6.4-1.7 4.3-9.2 9.1-9.2 9.1z" />
+    </svg>
+  );
+}

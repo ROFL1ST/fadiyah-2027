@@ -9,6 +9,7 @@ import {
   ChevronRightIcon,
   CloseIcon,
   GridIcon,
+  HeartIcon,
   LayersIcon,
   PauseIcon,
   PlayIcon,
@@ -20,8 +21,14 @@ export default function WorldHud({
   collectedStars,
   visitedZones,
   knockedCount,
+  defeatedBossCount = 0,
+  hearts = 3,
+  activeBoss = null,
+  combatBanner = '',
   nearestZone,
   activeKeys,
+  guardPressed = false,
+  combatHud = { guardEnergy: 100, dashReady: true, dashProgress: 100, comboStep: 0 },
   motionEnabled,
   onToggleMotion,
   onTeleportZone,
@@ -29,6 +36,9 @@ export default function WorldHud({
   onOpenNearest,
   onVirtualKey,
   onJump,
+  onAttack,
+  onGuardChange,
+  onDash,
   onActionBurst,
   onResetProps,
 }) {
@@ -110,13 +120,45 @@ export default function WorldHud({
   const jumpActive =
     activeKeys.has('KeyW') || activeKeys.has('ArrowUp') || activeKeys.has('Space');
 
+  const guardHoldProps = {
+    onPointerDown: (e) => {
+      e.preventDefault();
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore capture errors on synthetic events.
+      }
+      onGuardChange?.(true);
+    },
+    onPointerUp: () => onGuardChange?.(false),
+    onPointerCancel: () => onGuardChange?.(false),
+    onLostPointerCapture: () => onGuardChange?.(false),
+    onKeyDown: (e) => {
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        onGuardChange?.(true);
+      }
+    },
+    onKeyUp: () => onGuardChange?.(false),
+  };
+
   const handleHandheldA = () => {
     if (nearestZone) {
       onOpenNearest();
+    } else if (activeBoss) {
+      onAttack?.();
     } else {
+      onAttack?.();
       onActionBurst?.();
     }
   };
+
+  const guardEnergy = Math.max(0, Math.min(100, Math.round(combatHud?.guardEnergy ?? 100)));
+  const dashReady = combatHud?.dashReady ?? true;
+  const dashProgress = Math.max(0, Math.min(100, Math.round(combatHud?.dashProgress ?? (dashReady ? 100 : 0))));
+  const activeComboStep = combatHud?.comboStep ?? 0;
+
+  const canResetWorld = knockedCount > 0 || defeatedBossCount > 0;
 
   const handleHandheldDown = () => {
     if (nearestZone) {
@@ -162,8 +204,14 @@ export default function WorldHud({
           <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
             <div
               className="hidden lg:flex items-center gap-3 rounded-sm border border-porcelain/25 bg-midnight/92 px-3.5 min-h-11 text-xs tabular-nums shadow-lg"
-              aria-label={`Bintang ${collectedStars.length} dari ${COLLECTIBLES.length}, Level ${visitedZones.length} dari ${ZONES.length}`}
+              aria-label={`Nyawa ${hearts} dari 3, Bintang ${collectedStars.length} dari ${COLLECTIBLES.length}, Level ${visitedZones.length} dari ${ZONES.length}`}
             >
+              <span className="inline-flex items-center gap-1 text-gold" aria-hidden="true">
+                {[0, 1, 2].map((idx) => (
+                  <HeartIcon key={idx} filled={idx < hearts} className="h-3.5 w-3.5" />
+                ))}
+              </span>
+              <span className="h-3.5 w-px bg-porcelain/20" aria-hidden="true" />
               <span className="text-gold font-semibold">
                 Bintang {collectedStars.length}/{COLLECTIBLES.length}
               </span>
@@ -173,7 +221,7 @@ export default function WorldHud({
               </span>
             </div>
 
-            {knockedCount > 0 && motionEnabled && (
+            {canResetWorld && motionEnabled && (
               <button
                 type="button"
                 onClick={onResetProps}
@@ -225,6 +273,47 @@ export default function WorldHud({
         </div>
       </header>
 
+      {/* Desktop Boss Arena HP Banner */}
+      {motionEnabled && activeBoss && (
+        <div className="pointer-events-none fixed inset-x-0 top-18 z-30 hidden justify-center px-4 md:flex">
+          <div className="w-full max-w-md rounded-sm border border-gold bg-midnight/95 px-4 py-2 shadow-xl">
+            <div className="flex items-center justify-between gap-2 text-xs font-bold">
+              <span className="text-gold">
+                {activeBoss.tier === 'mini' ? 'MINI BOS' : 'BIG BOS'} · {activeBoss.name}
+              </span>
+              <span className="text-porcelain tabular-nums">
+                {activeBoss.hp}/{activeBoss.maxHp} HP
+              </span>
+            </div>
+            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-xs bg-cobalt">
+              <div
+                className="h-full bg-gold transition-[width] duration-150"
+                style={{ width: `${Math.round((activeBoss.hp / activeBoss.maxHp) * 100)}%` }}
+              />
+            </div>
+            <p className="mt-1 text-[11px] text-mist">
+              Tangkis (<strong className="text-gold">Shift</strong>) tepat waktu untuk memantulkan serangan, Hindar (<strong className="text-gold">C</strong>), atau Serang (<strong className="text-gold">F</strong>) / Lompat!
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Transient Combat / Victory Toast */}
+      {combatBanner && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={[
+            'pointer-events-none fixed inset-x-0 z-40 flex justify-center px-4 md:top-36',
+            activeBoss ? 'top-[104px]' : 'top-[56px]',
+          ].join(' ')}
+        >
+          <p className="rounded-sm border border-gold bg-midnight/95 px-4 py-2 text-xs sm:text-sm font-semibold text-gold shadow-xl text-center">
+            {combatBanner}
+          </p>
+        </div>
+      )}
+
       {/* Desktop & Tablet Bottom Keycaps + Level Stepper */}
       {motionEnabled && (
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 hidden md:flex items-end justify-between gap-2 px-5 pb-4">
@@ -247,6 +336,34 @@ export default function WorldHud({
               <span>D</span>
               <ChevronRightIcon className="h-4 w-4" />
             </button>
+
+            <button
+              type="button"
+              aria-label="Tangkis atau pantulkan serangan (Shift)"
+              className={`keycap min-h-[46px] flex-col gap-0.5 px-3 ${guardPressed ? 'keycap-active' : ''}`}
+              {...guardHoldProps}
+            >
+              <span className="leading-none">Shift · Tangkis</span>
+              <span
+                className={`block h-1 w-14 overflow-hidden rounded-full ${guardPressed ? 'bg-midnight/30' : 'bg-cobalt'}`}
+                aria-hidden="true"
+              >
+                <span
+                  className={`block h-full transition-[width] duration-75 ${guardPressed ? 'bg-midnight' : 'bg-gold'}`}
+                  style={{ width: `${guardEnergy}%` }}
+                />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onDash}
+              disabled={!dashReady}
+              aria-label="Hindar cepat (C)"
+              className="keycap min-h-[46px] px-3 whitespace-nowrap disabled:opacity-45 hover:border-gold hover:text-gold"
+            >
+              C · Hindar
+            </button>
           </div>
 
           <div className="pointer-events-auto flex items-center gap-2">
@@ -260,6 +377,20 @@ export default function WorldHud({
                 E · {nearestZone.promptLabel}
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={onAttack}
+              aria-label="Serang bintang emas (F)"
+              className={[
+                'keycap min-h-[46px] px-3.5 whitespace-nowrap',
+                activeBoss
+                  ? 'border-gold bg-gold text-midnight hover:bg-porcelain'
+                  : 'hover:border-gold hover:text-gold',
+              ].join(' ')}
+            >
+              F · Serang
+            </button>
 
             <button
               type="button"
@@ -343,6 +474,11 @@ export default function WorldHud({
             </div>
 
             <div className="flex shrink-0 items-center gap-2 text-[11px] font-bold tabular-nums">
+              <span className="inline-flex items-center gap-0.5 text-gold" aria-label={`Nyawa ${hearts} dari 3`}>
+                {[0, 1, 2].map((idx) => (
+                  <HeartIcon key={idx} filled={idx < hearts} className="h-3 w-3" />
+                ))}
+              </span>
               <span className="text-gold">
                 {collectedStars.length}/{COLLECTIBLES.length}★
               </span>
@@ -352,39 +488,130 @@ export default function WorldHud({
             </div>
           </div>
 
-          {/* Mobile Game Boy / Nintendo Lower Control Deck */}
+          {/* In-Screen Mobile LCD Boss Bar */}
+          {activeBoss && (
+            <div
+              className="pointer-events-none fixed top-[54px] left-[22px] right-[22px] z-35 rounded-sm border border-gold/85 bg-midnight/92 px-2.5 py-1 md:hidden"
+              aria-label={`${activeBoss.name} ${activeBoss.hp} dari ${activeBoss.maxHp} HP`}
+            >
+              <div className="flex items-center justify-between gap-2 text-[10px] font-bold">
+                <span className="truncate text-gold">
+                  {activeBoss.tier === 'mini' ? 'MINI BOS' : 'BIG BOS'} · {activeBoss.name}
+                </span>
+                {activeBoss.isTelegraphing ? (
+                  <span className="shrink-0 rounded-xs bg-gold px-1.5 py-0.5 text-[9px] font-extrabold text-midnight">
+                    ! AWAS · L / R
+                  </span>
+                ) : (
+                  <span className="shrink-0 text-porcelain tabular-nums">
+                    HP {activeBoss.hp}/{activeBoss.maxHp}
+                  </span>
+                )}
+              </div>
+              <div className="mt-1 h-1.5 w-full overflow-hidden rounded-xs bg-cobalt">
+                <div
+                  className="h-full bg-gold transition-[width] duration-150"
+                  style={{ width: `${Math.round((activeBoss.hp / activeBoss.maxHp) * 100)}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Mobile Game Boy / GBA Lower Control Deck */}
           <section
             aria-label="Kontrol konsol genggam Blue Boy"
-            className="fixed inset-x-0 bottom-0 z-40 flex h-[41dvh] min-h-[284px] max-h-[336px] flex-col justify-between px-4 pt-2 pb-[max(10px,env(safe-area-inset-bottom))] handheld-shell md:hidden"
+            className="fixed inset-x-0 bottom-0 z-40 flex h-[43dvh] min-h-[304px] max-h-[354px] flex-col justify-between px-3.5 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))] handheld-shell md:hidden"
           >
-            {/* Compact Console Prompt Strip */}
+            {/* Top Shoulder Row: Molded GBA L (Guard/Parry) + Tactical/Combo Chip + R (Dodge Dash) */}
             <div className="flex items-center justify-between gap-2">
-              <p
+              <button
+                type="button"
+                aria-label="L: Tangkis atau pantulkan serangan"
                 className={[
-                  'truncate rounded-sm border px-2.5 py-0.5 text-[11px] font-semibold',
-                  nearestZone
-                    ? 'border-gold bg-midnight text-gold'
-                    : 'border-porcelain/20 bg-midnight/85 text-mist',
+                  'handheld-shoulder-btn inline-flex min-h-11 shrink-0 flex-col items-center justify-center rounded-tl-xl rounded-tr-sm rounded-b-sm border px-2.5 text-[10px] font-bold tracking-[0.06em] select-none touch-none',
+                  guardPressed
+                    ? 'border-porcelain bg-gold text-midnight'
+                    : 'border-porcelain/35 bg-midnight text-porcelain',
                 ].join(' ')}
+                {...guardHoldProps}
               >
-                {nearestZone
-                  ? `Dekat ${nearestZone.shortLabel} · Tekan A: ${nearestZone.promptLabel}`
-                  : 'D-Pad jalan · B lompat · A kembang api'}
-              </p>
-              <span className="shrink-0 text-[10px] font-bold tracking-[0.12em] text-porcelain tabular-nums">
-                {zone.dateLabel}
-              </span>
+                <span className="leading-none">L · TANGKIS</span>
+                <span
+                  className={`mt-1 block h-1 w-12 overflow-hidden rounded-full ${guardPressed ? 'bg-midnight/30' : 'bg-cobalt'}`}
+                  aria-hidden="true"
+                >
+                  <span
+                    className={`block h-full transition-[width] duration-75 ${guardPressed ? 'bg-midnight' : 'bg-gold'}`}
+                    style={{ width: `${guardEnergy}%` }}
+                  />
+                </span>
+              </button>
+
+              {activeBoss || activeComboStep > 0 ? (
+                <div
+                  className="inline-flex min-w-0 items-center justify-center gap-1.5 rounded-sm border border-gold/80 bg-midnight px-2 py-1.5 text-[10px] font-bold text-gold"
+                  aria-label={`Kombo ${activeComboStep} dari 3`}
+                >
+                  <span className="leading-none">KOMBO</span>
+                  <span className="inline-flex items-center gap-1" aria-hidden="true">
+                    {[1, 2, 3].map((step) => (
+                      <span
+                        key={step}
+                        className={[
+                          'h-2 w-2 rounded-full border',
+                          step <= activeComboStep
+                            ? 'border-gold bg-gold'
+                            : 'border-mist/50 bg-transparent',
+                        ].join(' ')}
+                      />
+                    ))}
+                  </span>
+                </div>
+              ) : (
+                <p
+                  className={[
+                    'min-w-0 truncate rounded-sm border px-2 py-1 text-[10px] font-semibold text-center',
+                    nearestZone
+                      ? 'border-gold bg-midnight text-gold'
+                      : 'border-porcelain/20 bg-midnight/85 text-mist',
+                  ].join(' ')}
+                >
+                  {nearestZone ? `Lv ${activeZoneIndex + 1} · A Buka` : 'L Tangkis · R Hindar'}
+                </p>
+              )}
+
+              <button
+                type="button"
+                aria-label="R: Hindar cepat"
+                disabled={!dashReady}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  onDash?.();
+                }}
+                onClick={(e) => {
+                  if (e.detail === 0) onDash?.();
+                }}
+                className="handheld-shoulder-btn inline-flex min-h-11 shrink-0 flex-col items-center justify-center rounded-tr-xl rounded-tl-sm rounded-b-sm border border-gold/55 bg-midnight px-2.5 text-[10px] font-bold tracking-[0.06em] text-gold active:bg-gold active:text-midnight disabled:opacity-65 select-none touch-none"
+              >
+                <span className="leading-none">R · HINDAR</span>
+                <span className="mt-1 block h-1 w-12 overflow-hidden rounded-full bg-cobalt" aria-hidden="true">
+                  <span
+                    className="block h-full bg-gold transition-[width] duration-75"
+                    style={{ width: `${dashProgress}%` }}
+                  />
+                </span>
+              </button>
             </div>
 
             {/* Center Row: Classic Nintendo Cross D-Pad (left) + Diagonal B/A Round Buttons (right) */}
-            <div className="flex items-center justify-between gap-3 my-auto">
+            <div className="flex items-center justify-between gap-2 my-auto">
               {/* Classic Cross D-Pad in circular recessed well */}
               <div
-                className="rounded-full bg-midnight/35 border border-midnight/60 p-1.5"
+                className="rounded-full bg-midnight/35 border border-midnight/60 p-1"
                 role="group"
                 aria-label="Tombol arah D-Pad"
               >
-                <div className="grid grid-cols-3 grid-rows-3 w-[138px] h-[138px]">
+                <div className="grid grid-cols-3 grid-rows-3 w-[132px] h-[132px]">
                   <span aria-hidden="true" />
                   <button
                     type="button"
@@ -396,7 +623,7 @@ export default function WorldHud({
                     onClick={(e) => {
                       if (e.detail === 0) onJump();
                     }}
-                    className={`handheld-dpad-arm flex items-center justify-center rounded-t-[6px] min-w-[46px] min-h-[46px] ${jumpActive ? 'handheld-dpad-arm-active' : ''}`}
+                    className={`handheld-dpad-arm flex items-center justify-center rounded-t-[6px] min-w-[44px] min-h-[44px] ${jumpActive ? 'handheld-dpad-arm-active' : ''}`}
                   >
                     <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true">
                       <path d="M8 3L13 11H3L8 3Z" />
@@ -407,7 +634,7 @@ export default function WorldHud({
                   <button
                     type="button"
                     aria-label="Kiri: Lari kiri"
-                    className={`handheld-dpad-arm flex items-center justify-center rounded-l-[6px] min-w-[46px] min-h-[46px] ${leftActive ? 'handheld-dpad-arm-active' : ''}`}
+                    className={`handheld-dpad-arm flex items-center justify-center rounded-l-[6px] min-w-[44px] min-h-[44px] ${leftActive ? 'handheld-dpad-arm-active' : ''}`}
                     {...holdProps('KeyA')}
                   >
                     <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true">
@@ -418,12 +645,12 @@ export default function WorldHud({
                     className="flex items-center justify-center bg-midnight border-y border-porcelain/10"
                     aria-hidden="true"
                   >
-                    <span className="h-4 w-4 rounded-full bg-midnight-elevated border border-porcelain/15" />
+                    <span className="h-3.5 w-3.5 rounded-full bg-midnight-elevated border border-porcelain/15" />
                   </div>
                   <button
                     type="button"
                     aria-label="Kanan: Lari kanan"
-                    className={`handheld-dpad-arm flex items-center justify-center rounded-r-[6px] min-w-[46px] min-h-[46px] ${rightActive ? 'handheld-dpad-arm-active' : ''}`}
+                    className={`handheld-dpad-arm flex items-center justify-center rounded-r-[6px] min-w-[44px] min-h-[44px] ${rightActive ? 'handheld-dpad-arm-active' : ''}`}
                     {...holdProps('KeyD')}
                   >
                     <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true">
@@ -436,7 +663,7 @@ export default function WorldHud({
                     type="button"
                     aria-label={nearestZone ? `Bawah: Buka ${nearestZone.title}` : 'Bawah: Buka peta level'}
                     onClick={handleHandheldDown}
-                    className="handheld-dpad-arm flex items-center justify-center rounded-b-[6px] min-w-[46px] min-h-[46px]"
+                    className="handheld-dpad-arm flex items-center justify-center rounded-b-[6px] min-w-[44px] min-h-[44px]"
                   >
                     <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true">
                       <path d="M8 13L3 5H13L8 13Z" />
@@ -446,63 +673,69 @@ export default function WorldHud({
                 </div>
               </div>
 
-              {/* Classic Diagonal B (Jump) & A (Open / Fireworks) Round Buttons */}
+              {/* Classic Diagonal B (Jump) & A (Open / Attack) Round Buttons */}
               <div className="flex flex-col items-center">
                 <div
-                  className="flex items-center gap-4 rounded-full bg-midnight/35 border border-midnight/60 px-3.5 py-2.5 -rotate-12"
+                  className="flex items-center gap-3.5 rounded-full bg-midnight/35 border border-midnight/60 px-3 py-2 -rotate-12"
                   role="group"
                   aria-label="Tombol aksi B dan A"
                 >
-                  {/* B Button: Jump / Double Jump */}
-                  <div className="flex flex-col items-center gap-1">
-                    <button
-                      type="button"
-                      aria-label="Tombol B: Lompat atau lompat ganda"
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        onJump();
-                      }}
-                      onClick={(e) => {
-                        if (e.detail === 0) onJump();
-                      }}
-                      className={[
-                        'handheld-round-btn flex h-[56px] w-[56px] items-center justify-center border-2 font-display text-xl font-bold',
-                        jumpActive
-                          ? 'handheld-round-btn-active bg-gold border-porcelain text-midnight'
-                          : 'bg-midnight border-porcelain/45 text-porcelain',
-                      ].join(' ')}
-                    >
-                      <span className="rotate-12">B</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    aria-label="Tombol B: Lompat atau lompat ganda"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      onJump();
+                    }}
+                    onClick={(e) => {
+                      if (e.detail === 0) onJump();
+                    }}
+                    className={[
+                      'handheld-round-btn flex h-[54px] w-[54px] items-center justify-center border-2 font-display text-xl font-bold',
+                      jumpActive
+                        ? 'handheld-round-btn-active bg-gold border-porcelain text-midnight'
+                        : 'bg-midnight border-porcelain/45 text-porcelain',
+                    ].join(' ')}
+                  >
+                    <span className="rotate-12">B</span>
+                  </button>
 
-                  {/* A Button: Open Portal when near Landmark, or Firework Burst when exploring */}
-                  <div className="flex flex-col items-center gap-1">
-                    <button
-                      type="button"
-                      aria-label={
-                        nearestZone
-                          ? `Tombol A: ${nearestZone.promptLabel}`
-                          : 'Tombol A: Nyalakan kembang api langit'
+                  <button
+                    type="button"
+                    aria-label={
+                      nearestZone
+                        ? `Tombol A: ${nearestZone.promptLabel}`
+                        : activeBoss
+                          ? `Tombol A: Serang ${activeBoss.name}`
+                          : 'Tombol A: Serang bintang emas'
+                    }
+                    onPointerDown={(e) => {
+                      if (!nearestZone) {
+                        e.preventDefault();
+                        handleHandheldA();
                       }
-                      onClick={handleHandheldA}
-                      className={[
-                        'handheld-round-btn flex h-[58px] w-[58px] items-center justify-center border-2 font-display text-xl font-bold',
-                        nearestZone
-                          ? 'bg-gold border-porcelain text-midnight'
-                          : 'bg-porcelain border-midnight text-midnight',
-                      ].join(' ')}
-                    >
-                      <span className="rotate-12">A</span>
-                    </button>
-                  </div>
+                    }}
+                    onClick={(e) => {
+                      if (nearestZone || e.detail === 0) {
+                        handleHandheldA();
+                      }
+                    }}
+                    className={[
+                      'handheld-round-btn flex h-[56px] w-[56px] items-center justify-center border-2 font-display text-xl font-bold',
+                      nearestZone || activeBoss
+                        ? 'bg-gold border-porcelain text-midnight'
+                        : 'bg-porcelain border-midnight text-midnight',
+                    ].join(' ')}
+                  >
+                    <span className="rotate-12">A</span>
+                  </button>
                 </div>
 
                 {/* Upright legends below angled B & A domes */}
-                <div className="mt-2 flex w-full items-center justify-around px-2 text-[10px] font-bold tracking-[0.12em]">
-                  <span className="text-porcelain">B · LOMPAT</span>
-                  <span className={nearestZone ? 'text-gold' : 'text-porcelain'}>
-                    {nearestZone ? 'A · BUKA' : 'A · AKSI'}
+                <div className="mt-1.5 flex w-full items-center justify-center gap-4 px-1 text-[10px] font-bold tracking-[0.08em]">
+                  <span className="text-porcelain whitespace-nowrap">B · LOMPAT</span>
+                  <span className={`whitespace-nowrap ${nearestZone || activeBoss ? 'text-gold' : 'text-porcelain'}`}>
+                    {nearestZone ? 'A · BUKA' : activeBoss ? 'A · SERANG' : 'A · BINTANG'}
                   </span>
                 </div>
               </div>
@@ -550,11 +783,11 @@ export default function WorldHud({
                   <span className="text-[10px] font-bold tracking-[0.1em] text-mist">JEDA</span>
                 </button>
 
-                {knockedCount > 0 && (
+                {canResetWorld && (
                   <button
                     type="button"
                     onClick={onResetProps}
-                    aria-label="Susun ulang objek dunia"
+                    aria-label="Susun ulang objek dan bos"
                     className="handheld-pill-btn inline-flex min-h-11 min-w-[54px] flex-col items-center justify-center gap-1.5"
                   >
                     <span className="handheld-pill-bar block h-3 w-11 rounded-full -rotate-12 !border-gold/70" aria-hidden="true" />

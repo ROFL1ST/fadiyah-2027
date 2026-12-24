@@ -1,0 +1,299 @@
+@import "tailwindcss";
+
+@theme {
+  --color-midnight: #0b1a33;
+  --color-midnight-elevated: #122647;
+  --color-porcelain: #f5f2eb;
+  --color-ink-muted: #28446b;
+  --color-mist: #b8cee8;
+  --color-cobalt: #1a4684;
+  --color-gold: #f0c26b;
+  --color-gold-deep: #7d4e00;
+  --font-display: "Bodoni Moda", Georgia, "Times New Roman", serif;
+  --font-sans: "Figtree", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  :root {
+    --road-h: 52px;
+  }
+
+  @media (min-width: 768px) {
+    :root {
+      --road-h: 112px;
+    }
+  }
+
+  html {
+    background-color: var(--color-midnight);
+    color: var(--color-porcelain);
+    font-family: var(--font-sans);
+    scrollbar-color: var(--color-cobalt) var(--color-midnight);
+    scrollbar-width: thin;
+  }
+
+  /* overflow-x: clip preserves GSAP ScrollTrigger pinning unlike hidden */
+  body {
+    overflow-x: clip;
+    text-rendering: optimizeLegibility;
+  }
+
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="range"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  input:disabled,
+  textarea:disabled,
+  select:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  .surface-light :focus-visible {
+    outline-color: var(--color-cobalt);
+  }
+
+  ::selection {
+    background-color: var(--color-gold);
+    color: var(--color-midnight);
+  }
+
+  input,
+  textarea {
+    caret-color: var(--color-gold);
+  }
+
+  .surface-light input,
+  .surface-light textarea {
+    caret-color: var(--color-cobalt);
+  }
+
+  a {
+    text-underline-offset: 4px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.cyanotype-tone {
+  filter: grayscale(1) sepia(1) hue-rotate(176deg) saturate(2.35) brightness(0.92) contrast(1.08);
+  transition: filter 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.natural-tone {
+  filter: none;
+  transition: filter 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.porcelain-paper {
+  background-color: var(--color-porcelain);
+  background-image: radial-gradient(rgba(11, 26, 51, 0.045) 0.75px, transparent 0.75px);
+  background-size: 20px 20px;
+}
+
+input[type="range"].lens-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  height: 44px;
+}
+
+input[type="range"].lens-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(184, 206, 232, 0.35);
+}
+
+input[type="range"].lens-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -10px;
+  border-radius: 9999px;
+  background: var(--color-gold);
+  border: 2px solid var(--color-midnight);
+  box-shadow: 0 2px 10px rgba(3, 9, 22, 0.55);
+}
+
+input[type="range"].lens-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(184, 206, 232, 0.35);
+}
+
+input[type="range"].lens-slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: var(--color-gold);
+  border: 2px solid var(--color-midnight);
+  box-shadow: 0 2px 10px rgba(3, 9, 22, 0.55);
+}
+
+/* GSAP Physics2DPlugin pooled spark particle */
+.physics-spark {
+  position: fixed;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 70;
+  transform: translate(-50%, -50%);
+  will-change: transform, opacity;
+}
+
+/* Animated walking legs for BoyCharacter */
+@keyframes stride-front {
+  0%, 100% { transform: rotate(-22deg); }
+  50% { transform: rotate(22deg); }
+}
+
+@keyframes stride-back {
+  0%, 100% { transform: rotate(22deg); }
+  50% { transform: rotate(-22deg); }
+}
+
+.char-leg-front {
+  animation: stride-front 0.36s ease-in-out infinite;
+}
+
+.char-leg-back {
+  animation: stride-back 0.36s ease-in-out infinite;
+}
+
+/* Floating golden star collectibles */
+@keyframes star-bob {
+  0%, 100% { transform: translate(-50%, 0px); }
+  50% { transform: translate(-50%, -9px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .star-float {
+    animation: star-bob 2.6s ease-in-out infinite;
+  }
+}
+
+.motion-paused .star-float,
+.motion-paused .char-leg-front,
+.motion-paused .char-leg-back {
+  animation: none !important;
+}
+
+/* Tactile game keycaps & touch controls */
+.keycap {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border: 1px solid rgba(184, 206, 232, 0.4);
+  background: rgba(11, 26, 51, 0.9);
+  color: var(--color-porcelain);
+  box-shadow: 0 2px 0 rgba(3, 9, 22, 0.7);
+  transition: transform 90ms ease, background-color 120ms ease, border-color 120ms ease;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.keycap-active {
+  background: var(--color-gold);
+  border-color: var(--color-gold);
+  color: var(--color-midnight);
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+/* Mobile Game Boy / Nintendo handheld tactile shell & buttons */
+.handheld-shell {
+  background: linear-gradient(180deg, #1f5094 0%, #1a4684 38%, #153a6e 100%);
+  box-shadow: inset 0 2px 4px rgba(184, 206, 232, 0.22), inset 0 -6px 12px rgba(7, 18, 38, 0.45);
+}
+
+.handheld-bezel {
+  background: linear-gradient(180deg, #122647 0%, #0b1a33 100%);
+  box-shadow: inset 0 2px 6px rgba(3, 9, 22, 0.85), 0 2px 0 rgba(184, 206, 232, 0.16);
+}
+
+.handheld-dpad-arm {
+  background: #0b1a33;
+  color: var(--color-porcelain);
+  border: 1px solid rgba(184, 206, 232, 0.22);
+  box-shadow: 0 3px 0 #050d1c, inset 0 1px 0 rgba(184, 206, 232, 0.18);
+  transition: transform 75ms ease, background-color 90ms ease, color 90ms ease, box-shadow 75ms ease;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.handheld-dpad-arm:active,
+.handheld-dpad-arm-active {
+  background: var(--color-gold);
+  color: var(--color-midnight);
+  border-color: var(--color-gold);
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #050d1c;
+}
+
+.handheld-round-btn {
+  border-radius: 9999px;
+  box-shadow: 0 5px 0 #071226, inset 0 2px 0 rgba(255, 255, 255, 0.28);
+  transition: transform 75ms ease, box-shadow 75ms ease, background-color 110ms ease;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.handheld-round-btn:active,
+.handheld-round-btn-active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #071226;
+}
+
+.handheld-pill-bar {
+  background: #0b1a33;
+  border: 1px solid rgba(184, 206, 232, 0.3);
+  box-shadow: 0 2px 0 #050d1c, inset 0 1px 0 rgba(184, 206, 232, 0.18);
+  transition: transform 75ms ease, background-color 110ms ease;
+}
+
+.handheld-pill-btn:active .handheld-pill-bar {
+  transform: translateY(1.5px);
+  background: var(--color-gold);
+}
+
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-midnight);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-cobalt);
+  border: 2px solid var(--color-midnight);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-mist);
+}
